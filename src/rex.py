@@ -290,7 +290,12 @@ def make_polar_imarr(imarr, dx, xc=None, yc=None, rmax=50, Nr=50, Npa=180, kind=
 
     z = imarr
     # f_image = interpolate.interp2d(x,y,z,kind=kind) # Deprecated
-    f_image = interpolate.RectBivariateSpline(y, x, z)
+    # BEGIN CHANGE [COMPLEX-INTERPOLATION]
+    # FITPACK splines are real-valued; preserve Q and U separately.
+    f_image = interpolate.RectBivariateSpline(y, x, np.real(z))
+    f_imag = (interpolate.RectBivariateSpline(y, x, np.imag(z))
+              if np.iscomplexobj(z) else None)
+    # END CHANGE [COMPLEX-INTERPOLATION]
 
     radial_imarr = np.zeros([Nr,Npa])
     pa = np.linspace(0,360,Npa)
@@ -302,9 +307,13 @@ def make_polar_imarr(imarr, dx, xc=None, yc=None, rmax=50, Nr=50, Npa=180, kind=
     x_grid, y_grid = Rmesh*np.sin(PAradmesh) + xc, Rmesh*np.cos(PAradmesh) + yc
     
     # Vectorized
+    # BEGIN CHANGE [COMPLEX-SAMPLES-AND-ANGLE-ORDER]
     z_interp = f_image.ev(y_grid.flatten(), x_grid.flatten())
+    if f_imag is not None:
+        z_interp = z_interp + 1j * f_imag.ev(y_grid.flatten(), x_grid.flatten())
     radial_imarr = z_interp.reshape(Npa, Nr).T
-    radial_imarr = np.fliplr(radial_imarr)
+    # Columns already follow increasing PA; keep them aligned with pa.
+    # END CHANGE [COMPLEX-SAMPLES-AND-ANGLE-ORDER]
 
     return radial_imarr,radius, pa
 

@@ -1,3 +1,4 @@
+# Local corrected copy; original analysis source is unchanged.
 ######################################################################
 # Author: Rohan Dahale, Date: 10 Dec 2025
 # Based on: Kotaro Moriyama's rex.py
@@ -291,7 +292,12 @@ def make_polar_imarr(imarr, dx, xc=None, yc=None, rmax=50, Nr=50, Npa=180, kind=
 
     z = imarr
     # f_image = interpolate.interp2d(x,y,z,kind=kind) # Deprecated
-    f_image = interpolate.RectBivariateSpline(y, x, z)
+    # BEGIN CHANGE 2026-09-15 [COMPLEX-INTERPOLATION]
+    # FITPACK splines are real-valued: interpolate Q and U separately.
+    f_image = interpolate.RectBivariateSpline(y, x, np.real(z))
+    f_imag = (interpolate.RectBivariateSpline(y, x, np.imag(z))
+              if np.iscomplexobj(z) else None)
+    # END CHANGE [COMPLEX-INTERPOLATION]
 
     radial_imarr = np.zeros([Nr, Npa])
     pa = np.linspace(0, 360, Npa)
@@ -303,9 +309,16 @@ def make_polar_imarr(imarr, dx, xc=None, yc=None, rmax=50, Nr=50, Npa=180, kind=
     x_grid, y_grid = Rmesh * np.sin(PAradmesh) + xc, Rmesh * np.cos(PAradmesh) + yc
     
     # Vectorized
+    # BEGIN CHANGE 2026-09-15 [COMPLEX-INTERPOLATION-EVAL]
     z_interp = f_image.ev(y_grid.flatten(), x_grid.flatten())
+    if f_imag is not None:
+        z_interp = z_interp + 1j * f_imag.ev(y_grid.flatten(), x_grid.flatten())
+    # END CHANGE [COMPLEX-INTERPOLATION-EVAL]
     radial_imarr = z_interp.reshape(Npa, Nr).T
-    radial_imarr = np.fliplr(radial_imarr)
+    # BEGIN CHANGE 2026-09-15 [POLAR-ANGLE-CONVENTION]
+    # Sample columns already follow increasing PA. Reversing them would swap
+    # the +m and -m harmonics while leaving the integration angles unchanged.
+    # END CHANGE [POLAR-ANGLE-CONVENTION]
 
     return radial_imarr, radius, pa
 

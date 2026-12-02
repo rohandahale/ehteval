@@ -498,7 +498,7 @@ def run_mcmc(sIall, ring_params, dx, dt, n_samples, xi_crit_factor_base, racf_be
     
     # Perturb Ring Parameters (x, y, r)
     # rerr is used for std of x, y, r perturbation
-    rerr = ring_params.get('r_err', 1.0)*2.5 # default if missing
+    rerr = ring_params.get('r_err', 1.0) # default if missing
     
     x_factor_samples = np.random.normal(0, rerr, n_samples)
     y_factor_samples = np.random.normal(0, rerr, n_samples)
